@@ -1,0 +1,27 @@
+
+name: Prepare Aeterra assets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Quaternius packs
+        run: |
+          mkdir -p aeterra-assets
+          curl -fL "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Fantasy.Props.MegaKit.Standard.zip" -o aeterra-assets/Fantasy.zip
+          curl -fL "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Medieval.Village.MegaKit.Standard.zip" -o aeterra-assets/Village.zip
+          curl -fL "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Modular.Character.Outfits.-.Fantasy.Standard.zip" -o aeterra-assets/Characters.zip
+          curl -fL "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Stylized.Nature.MegaKit.Standard.zip" -o aeterra-assets/Nature.zip
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aeterra-quaternius-packs
+          path: aeterra-assets/
+          compression-level: 0
+          retention-days: 7
