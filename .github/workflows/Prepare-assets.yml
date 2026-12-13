@@ -1,74 +1,27 @@
 
-
 name: Prepare Aeterra assets
 
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   bundle:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
-
     steps:
       - name: Download Quaternius packs
-        shell: bash
         run: |
-          set -euo pipefail
-          mkdir -p assets
-
-          download() {
-            local url="$1"
-            local output="$2"
-            local attempt=1
-            local max_attempts=15
-
-            while [ "$attempt" -le "$max_attempts" ]; do
-              echo "Descargando $output - intento $attempt"
-
-              if curl --http1.1 -fL \
-                --connect-timeout 30 \
-                --max-time 1800 \
-                --retry 3 \
-                --retry-all-errors \
-                --retry-delay 5 \
-                -C - "$url" -o "$output"; then
-
-                if unzip -t "$output"; then
-                  echo "ZIP verificado: $output"
-                  return 0
-                fi
-              fi
-
-              echo "Descarga incompleta. Reintentando..."
-              attempt=$((attempt + 1))
-              sleep 10
-            done
-
-            echo "No se pudo descargar $output"
-            return 1
-          }
-
-          download "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Fantasy.Props.MegaKit.Standard.zip" "assets/Fantasy.zip"
-          download "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Medieval.Village.MegaKit.Standard.zip" "assets/Village.zip"
-          download "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Modular.Character.Outfits.-.Fantasy.Standard.zip" "assets/Characters.zip"
-          download "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Stylized.Nature.MegaKit.Standard.zip" "assets/Nature.zip"
-
-      - name: Extract asset packages
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p assets/extracted
-
-          for f in assets/*.zip; do
-            name=$(basename "$f" .zip)
-            mkdir -p "assets/extracted/$name"
-            unzip -q "$f" -d "assets/extracted/$name"
-          done
-
-      - name: Upload prepared assets
+          mkdir -p aeterra-assets
+          curl -fL "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Fantasy.Props.MegaKit.Standard.zip" -o aeterra-assets/Fantasy.zip
+          curl -fL "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Medieval.Village.MegaKit.Standard.zip" -o aeterra-assets/Village.zip
+          curl -fL "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Modular.Character.Outfits.-.Fantasy.Standard.zip" -o aeterra-assets/Characters.zip
+          curl -fL "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Stylized.Nature.MegaKit.Standard.zip" -o aeterra-assets/Nature.zip
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Aeterra-Quaternius-Assets
-          path: assets/extracted/
+          name: aeterra-quaternius-packs
+          path: aeterra-assets/
+          compression-level: 0
           retention-days: 7
