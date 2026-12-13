@@ -1,4 +1,5 @@
 
+
 name: Prepare Aeterra assets
 
 on:
@@ -7,20 +8,45 @@ on:
 jobs:
   bundle:
     runs-on: ubuntu-latest
+    timeout-minutes: 180
 
     steps:
       - name: Download Quaternius packs
         shell: bash
         run: |
-          set -e
+          set -euo pipefail
           mkdir -p assets
-          
+
           download() {
             local url="$1"
             local output="$2"
-            curl --http1.1 -fL --retry 5 --retry-all-errors \
-              --retry-delay 3 "$url" -o "$output"
-            unzip -t "$output"
+            local attempt=1
+            local max_attempts=15
+
+            while [ "$attempt" -le "$max_attempts" ]; do
+              echo "Descargando $output - intento $attempt"
+
+              if curl --http1.1 -fL \
+                --connect-timeout 30 \
+                --max-time 1800 \
+                --retry 3 \
+                --retry-all-errors \
+                --retry-delay 5 \
+                -C - "$url" -o "$output"; then
+
+                if unzip -t "$output"; then
+                  echo "ZIP verificado: $output"
+                  return 0
+                fi
+              fi
+
+              echo "Descarga incompleta. Reintentando..."
+              attempt=$((attempt + 1))
+              sleep 10
+            done
+
+            echo "No se pudo descargar $output"
+            return 1
           }
 
           download "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Fantasy.Props.MegaKit.Standard.zip" "assets/Fantasy.zip"
@@ -29,8 +55,11 @@ jobs:
           download "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Stylized.Nature.MegaKit.Standard.zip" "assets/Nature.zip"
 
       - name: Extract asset packages
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p assets/extracted
+
           for f in assets/*.zip; do
             name=$(basename "$f" .zip)
             mkdir -p "assets/extracted/$name"
