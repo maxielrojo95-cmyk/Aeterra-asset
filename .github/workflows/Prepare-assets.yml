@@ -12,12 +12,42 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download Quaternius packs
+        shell: bash
         run: |
+          set -e
           mkdir -p aeterra-assets
-          curl --http1.1 -fL --retry 8 --retry-delay 5 --retry-all-errors "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Fantasy.Props.MegaKit.Standard.zip" -o aeterra-assets/Fantasy.zip
-          curl --http1.1 -fL --retry 8 --retry-delay 5 --retry-all-errors "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Medieval.Village.MegaKit.Standard.zip" -o aeterra-assets/Village.zip
-          curl --http1.1 -fL --retry 8 --retry-delay 5 --retry-all-errors "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Modular.Character.Outfits.-.Fantasy.Standard.zip" -o aeterra-assets/Characters.zip
-          curl --http1.1 -fL --retry 8 --retry-delay 5 --retry-all-errors "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Stylized.Nature.MegaKit.Standard.zip" -o aeterra-assets/Nature.zip
+
+          download() {
+            url="$1"
+            output="$2"
+
+            for attempt in $(seq 1 20); do
+              echo "Descargando $output (intento $attempt)..."
+
+              if curl --http1.1 --fail --location \
+                --silent --show-error \
+                --connect-timeout 30 --max-time 900 \
+                --continue-at - "$url" --output "$output"; then
+                echo "Descarga completa: $output"
+                return 0
+              fi
+
+              echo "Descarga interrumpida. Se intentará continuar..."
+              sleep 5
+            done
+
+            echo "No se pudo completar $output"
+            return 1
+          }
+
+          download "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Fantasy.Props.MegaKit.Standard.zip" "aeterra-assets/Fantasy.zip"
+
+          download "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Medieval.Village.MegaKit.Standard.zip" "aeterra-assets/Village.zip"
+
+          download "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Modular.Character.Outfits.-.Fantasy.Standard.zip" "aeterra-assets/Characters.zip"
+
+          download "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Stylized.Nature.MegaKit.Standard.zip" "aeterra-assets/Nature.zip"
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
