@@ -14,91 +14,94 @@ jobs:
       - name: Download assets in chunks
         shell: bash
         run: |
-          set -e
+          set -euo pipefail
           mkdir -p aeterra-assets
-          python3 - <<'PY'
-          import urllib.request
-          import os
 
-          files = [
-              ("Fantasy.zip", "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Fantasy.Props.MegaKit.Standard.zip", 150213360),
-              ("Village.zip", "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Medieval.Village.MegaKit.Standard.zip", 161003471),
-              ("Characters.zip", "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Modular.Character.Outfits.-.Fantasy.Standard.zip", 268858118),
-              ("Nature.zip", "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Stylized.Nature.MegaKit.Standard.zip", 104088529),
-          ]
+          download_chunks() {
+            name="$1"
+            url="$2"
+            total="$3"
+            chunk=$((16 * 1024 * 1024))
+            output="aeterra-assets/$name"
+            part="aeterra-assets/part.tmp"
 
-          chunk = 16 * 1024 * 1024
+            : > "$output"
 
-          for name, url, total in files:
-              path = "aeterra-assets/" + name
-              print("Descargando:", name, flush=True)
+            for ((start=0; start<total; start+=chunk)); do
+              end=$((start+chunk-1))
+              if ((end >= total)); then end=$((total-1)); fi
 
-              with open(path, "wb") as output:
-                  for start in range(0, total, chunk):
-                      end = min(start + chunk, total) - 1
-                      req = urllib.request.Request(
-                          url,
-                          headers={"Range": f"bytes={start}-{end}"}
-                      )
+              expected=$((end-start+1))
+              echo "$name: bytes $start-$end"
 
-                      for attempt in range(5):
-                          try:
-                              with urllib.request.urlopen(req, timeout=180) as response:
-                                  if response.status != 206:
-                                      raise Exception(
-                                          f"El servidor no aceptó el fragmento: HTTP {response.status}"
-                                      )
+              success=0
+              for attempt in {1..8}; do
+                code=$(curl --http1.1 -L -sS \
+                  --connect-timeout 30 --max-time 180 \
+                  --retry 2 --retry-all-errors \
+                  -H "Range: bytes=$start-$end" \
+                  -o "$part" -w "%{http_code}" "$url") || code="000"
 
-                                  expected = end - start + 1
-                                  data = response.read()
+                actual=$(stat -c%s "$part" 2>/dev/null || echo 0)
 
-                                  if len(data) != expected:
-                                      raise Exception(
-                                          f"Fragmento incompleto: {len(data)} de {expected} bytes"
-                                      )
+                if [[ "$code" == "206" && "$actual" -eq "$expected" ]]; then
+                  cat "$part" >> "$output"
+                  success=1
+                  break
+                fi
 
-                                  output.write(data)
-                                  output.flush()
-                                  print(f"  {end + 1} / {total} bytes", flush=True)
-                              break
-                          except Exception:
-                              if attempt == 4:
-                                  raise
-                              import time
-                              time.sleep(3)
+                echo "Reintentando fragmento: HTTP $code, bytes $actual"
+                sleep 4
+              done
 
-              if os.path.getsize(path) != total:
-                  raise Exception("Tamaño final incorrecto: " + name)
+              if [[ "$success" -ne 1 ]]; then
+                echo "No se pudo descargar el fragmento de $name"
+                exit 1
+              fi
+            done
 
-              print("Completo:", name, flush=True)
-          PY
+            actual=$(stat -c%s "$output")
+            [[ "$actual" -eq "$total" ]] || exit 1
+            echo "$name completado: $actual bytes"
+            rm -f "$part"
+          }
 
-      
-      - name: Upload Fantasy Props
+          download_chunks "Fantasy.zip" \
+            "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Fantasy.Props.MegaKit.Standard.zip" 150213360
+
+          download_chunks "Village.zip" \
+            "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Medieval.Village.MegaKit.Standard.zip" 161003471
+
+          download_chunks "Characters.zip" \
+            "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Modular.Character.Outfits.-.Fantasy.Standard.zip" 268858118
+
+          download_chunks "Nature.zip" \
+            "https://github.com/maxielrojo95-cmyk/Aeterra-asset/releases/download/V1.0/Stylized.Nature.MegaKit.Standard.zip" 104088529
+
+      - name: Upload Fantasy
         uses: actions/upload-artifact@v4
         with:
           name: aeterra-fantasy
           path: aeterra-assets/Fantasy.zip
           compression-level: 0
 
-      - name: Upload Medieval Village
+      - name: Upload Village
         uses: actions/upload-artifact@v4
         with:
           name: aeterra-village
           path: aeterra-assets/Village.zip
           compression-level: 0
 
-      - name: Upload Character Outfits
+      - name: Upload Characters
         uses: actions/upload-artifact@v4
         with:
           name: aeterra-characters
           path: aeterra-assets/Characters.zip
           compression-level: 0
 
-      - name: Upload Stylized Nature
+      - name: Upload Nature
         uses: actions/upload-artifact@v4
         with:
           name: aeterra-nature
           path: aeterra-assets/Nature.zip
           compression-level: 0
-
