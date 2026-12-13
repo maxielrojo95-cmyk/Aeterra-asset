@@ -21,7 +21,7 @@ jobs:
             name="$1"
             url="$2"
             total="$3"
-            chunk=$((16 * 1024 * 1024))
+            chunk=$((8 * 1024 * 1024))
             output="aeterra-assets/$name"
             part="aeterra-assets/part.tmp"
 
