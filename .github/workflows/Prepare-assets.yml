@@ -73,10 +73,32 @@ jobs:
               print("Completo:", name, flush=True)
           PY
 
-      - name: Upload artifact
+      
+      - name: Upload Fantasy Props
         uses: actions/upload-artifact@v4
         with:
-          name: aeterra-quaternius-packs
-          path: aeterra-assets/
+          name: aeterra-fantasy
+          path: aeterra-assets/Fantasy.zip
           compression-level: 0
-          retention-days: 7
+
+      - name: Upload Medieval Village
+        uses: actions/upload-artifact@v4
+        with:
+          name: aeterra-village
+          path: aeterra-assets/Village.zip
+          compression-level: 0
+
+      - name: Upload Character Outfits
+        uses: actions/upload-artifact@v4
+        with:
+          name: aeterra-characters
+          path: aeterra-assets/Characters.zip
+          compression-level: 0
+
+      - name: Upload Stylized Nature
+        uses: actions/upload-artifact@v4
+        with:
+          name: aeterra-nature
+          path: aeterra-assets/Nature.zip
+          compression-level: 0
+
